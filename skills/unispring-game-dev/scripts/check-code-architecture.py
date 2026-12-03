@@ -2,7 +2,8 @@
 """Static architecture guard for UniSpring Unity C# sources (unispring-game-dev).
 
 Checks layer boundaries, Unity API leakage, DI-only service construction hints,
-MonoBehaviour bases, forbidden C# `switch`/`else` syntax, and module-first layout.
+MonoBehaviour bases, forbidden C# `switch`/`else` syntax, threads started outside
+UniSpring's background pool, and module-first layout.
 Not a C# compiler or a replacement for architecture review and Unity tests.
 
 Exit 0 = clean, 1 = violations, 2 = verification unavailable.
@@ -81,6 +82,12 @@ MANUAL_LOOKUP_RE = re.compile(
 DIRECT_LOG_RE = re.compile(
     r"\b(?:UnityEngine\s*\.\s*)?Debug\s*\.\s*(?:Log|LogWarning|LogError|LogException|LogFormat)\b"
     r"|\bConsole\s*\.\s*Write(?:Line)?\b|(?<![\w.])print\s*\(")
+# references/background.md: computation runs on UniSpring's pool; game code starts no threads.
+OWN_THREAD_RE = re.compile(
+    r"\bTask\s*\.\s*(?:Run|Factory\s*\.\s*StartNew)\b"
+    r"|\bParallel\s*\.\s*(?:For|ForEach|Invoke)\b"
+    r"|\bnew\s+(?:System\s*\.\s*Threading\s*\.\s*)?Thread\s*\("
+    r"|\bThreadPool\s*\.\s*(?:QueueUserWorkItem|UnsafeQueueUserWorkItem)\b")
 STATIC_INSTANCE_RE = re.compile(r"\bstatic\s+[\w<>?,.]+\s+Instance\b")
 DIRECT_MONO_RE = re.compile(r"\bclass\s+\w+[^\n{]*:\s*MonoBehaviour\b")
 ATTR_RE = re.compile(r"\[\s*(?:\w+\.)?(?:Service|Component|Strategy)(?:Attribute)?\b")
@@ -242,6 +249,8 @@ def verify_sources(root: Path, cfg: dict | None = None) -> list[str]:
             if attrs and ATTR_RE.search(attrs.group(0)):
                 managed.add(declaration.group(1))
 
+    thread_allow = [re.compile(pattern) for pattern in cfg.get("background", {}).get("allow", [])]
+
     for source in sources:
         code = source.code
         rel = source.path.relative_to(root).as_posix()
@@ -262,6 +271,11 @@ def verify_sources(root: Path, cfg: dict | None = None) -> list[str]:
                 report(match.start(), f"DI: {layer} must not access context / find runtime services")
         for match in DIRECT_LOG_RE.finditer(code):
             report(match.start(), "LOG: direct Debug.Log*/Console.Write*/print; use UniSpring.Logging.GameLog")
+        if not any(pattern.search(rel) for pattern in thread_allow):
+            for match in OWN_THREAD_RE.finditer(code):
+                what = re.sub(r"\s+", "", match.group(0)).rstrip("(")
+                report(match.start(), f"THREAD: '{what}' starts work outside UniSpring's background pool; "
+                                      "use a [Background] computation, IBackgroundParallel.For or [Async]")
         for match in STATIC_INSTANCE_RE.finditer(code):
             report(match.start(), "DI: static Instance singleton is forbidden")
         # The DI core's AutowiredMonoBehaviour is the one class that must derive MonoBehaviour itself.

@@ -105,6 +105,15 @@ class AgentHookTests(Project):
         self.assertEqual(again.returncode, 0)
         self.assertIn("systemMessage", again.stdout)
 
+    def test_a_new_thread_is_reported_right_after_the_edit(self):
+        env = {"CLAUDE_PROJECT_DIR": str(self.root)}
+        self.hook("claude", "start", {"cwd": str(self.root)}, **env)
+        (self.root / SERVICE).write_text(CLEAN.replace("return 2;", "Task.Run(Work); return 2;"), encoding="utf-8")
+        edit = self.hook("claude", "edit", self.edit_payload_claude(), **env)
+        self.assertEqual(edit.returncode, 2)
+        self.assertIn("background pool", edit.stderr)
+        self.assertIn("THREAD:", self.gate("check").stdout)
+
     def test_codex_reads_apply_patch_and_answers_with_decision_json(self):
         self.hook("codex", "start", {"cwd": str(self.root), "turn_id": "t"})
         self.dirty()

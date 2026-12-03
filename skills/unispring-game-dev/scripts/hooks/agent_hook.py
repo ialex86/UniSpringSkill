@@ -147,11 +147,20 @@ def file_problems(root: Path, path: Path) -> list[str]:
         if gate_log_re().search(current):
             problems.append(f"{rel}: direct Debug.Log*/Console.Write*/print — use UniSpring.Logging.GameLog "
                             "(references/logging.md)")
+        threads = arch_module().OWN_THREAD_RE
+        allowed = project_config.load(root).get("background", {}).get("allow", [])
+        if not any(re.search(pattern, rel) for pattern in allowed):
+            threads_before = len(threads.findall(strip_code(head_version(root, rel))))
+            threads_after = len(threads.findall(current))
+            if threads_after > threads_before:
+                problems.append(f"{rel}: Task.Run / Parallel.* / new Thread / ThreadPool — computation runs on "
+                                "UniSpring's background pool: a [Background] computation, "
+                                "IBackgroundParallel.For or [Async] (references/background.md)")
         before = len(BRANCH_RE.findall(strip_code(head_version(root, rel))))
         after = len(BRANCH_RE.findall(current))
         if after > before:
             problems.append(f"{rel}: switch/else count grew {before} -> {after} — choose behaviour with "
-                            "[Strategy] + StrategyRegistry, use guard clauses (SKILL.md, rule 6)")
+                            "[Strategy] + StrategyRegistry, use guard clauses (SKILL.md, rule 7)")
     if path.suffix in (".cs", ".json"):
         findings, errors = gate.localization_violations(root, str(path))
         problems += findings + errors
@@ -159,13 +168,17 @@ def file_problems(root: Path, path: Path) -> list[str]:
 
 
 @functools.lru_cache(maxsize=1)
-def gate_log_re():
+def arch_module():
     import importlib.util
     spec = importlib.util.spec_from_file_location("unispring_arch", SCRIPTS / "check-code-architecture.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
-    return module.DIRECT_LOG_RE
+    return module
+
+
+def gate_log_re():
+    return arch_module().DIRECT_LOG_RE
 
 
 def session_baseline_path(root: Path, host: str) -> Path:

@@ -82,7 +82,8 @@ implementations. Preprocessor `#else` is not the `else` keyword.
   Mapping.
 * `UnityEditor` only in editor-only assemblies. Importing source assets: a pure
   parser/Domain + an Editor/Integration part working with `AssetDatabase`.
-* Unsubscribe from events, tear down scopes, cancel async work, respect the main thread.
+* Unsubscribe from events, tear down scopes, discard background rounds of a world that
+  went away, respect the main thread.
 * Generated content (the world, cities, baked data) is built by an editor menu into
   `<Src>/Generated/`; it is not in git, and the build is deterministic (same seed → same
   result, covered by a test).
@@ -94,7 +95,9 @@ implementations. Preprocessor `#else` is not the `else` keyword.
 * No logs and no events every frame.
 * Profiler markers on heavy systems, a performance capture in builds behind a
   command-line flag (a `PerfCapture` module, `-perflog`), shader warm-up at start.
-* Heavy computation: "gather on the main thread → compute in the background → apply on
-  the main thread", through one shared mechanism, not threads in every module.
+* Regular or costly computation runs in the background from the start: a `[Background]`
+  computation on UniSpring's pool, never a thread or a task of the module's own
+  (`references/background.md`). The main-thread cost of a system does not grow with the
+  number of objects.
 * Lights and shadows on budgets per quality level (shadows only for the nearest
   sources, hysteresis when switching), far LODs without fine geometry.

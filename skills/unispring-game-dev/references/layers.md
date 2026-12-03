@@ -28,12 +28,12 @@ not created: `GameInput` has only `Api` and `Integration`, `Economy` has almost 
 | `Api` | facade interfaces, snapshots/DTOs, events, contract enums, pure helpers | `public` | no | none |
 | `Domain` | entities, value objects, rules, calculations | `internal` | no | none |
 | `Ports` | internal interfaces (storage, spawner, SDK, data sources), `XxxSave` + `[Repository]` | ports `internal`; save type and repository `public` | no | `[Repository]` |
-| `Service` / `Application` | use cases, orchestration, the Api implementation | `internal` | no | `[Service]`, `[Transactional]`, `[Strategy]` |
+| `Service` / `Application` | use cases, orchestration, the Api implementation, background computations over plain data | `internal` | no | `[Service]`, `[Transactional]`, `[Strategy]`, `[Background]`, `[Async]` |
 | `Dto` | internal DTOs; files of shipped tables | `internal`/`public` as binding requires | no | `[ConfigurationProperties]` |
 | `Config` | tuning constants, typed settings | `internal` | no | — |
 | `Mapping` | pure conversions Domain ↔ Api ↔ Dto | `internal static` | no | — |
 | `Validation` | reusable checks | `internal` | no | `[Component] IDocumentValidator<T>` |
-| `Integration` / `Adapters` | port implementations: save files, resources, Unity, SDKs, ticks | `internal` | yes | `[Component]`, `ITickable` |
+| `Integration` / `Adapters` | port implementations: save files, resources, Unity, SDKs, ticks, background computations that read the scene or run Burst jobs | `internal` | yes | `[Component]`, `ITickable`, `[Background]` |
 | `Dao` / `Persistence` | storage adapters, when a module prefers a folder of its own for them | `internal` | if needed | `[Component]` |
 | `Bootstrap` (inside a module) | the module's own installers/watchers | `internal` | yes | — |
 | `Presentation` / `Controller` | MonoBehaviours, HUD, UI, input adapters | `internal` | yes | `AutowiredMonoBehaviour` |
@@ -396,8 +396,8 @@ Namespace = the folder path without `Internal`: `<Prefix>.Economy.Api`,
   when the Api grows roles needed by different consumers.
 * **Don't split** for a single class, and don't extract "shared" code before its second
   consumer. Shared UI → the presentation kit (`sharedKits`); a shared mechanism
-  (background computation, shader warm-up, performance capture) → an infrastructure
-  module with its own Api.
+  (shader warm-up, performance capture) → an infrastructure module with its own Api.
+  Background computation is not such a module: it is UniSpring's (`references/background.md`).
 * **Data belongs to one module.** The others ask its Api or listen to its events; no one
   reads another module's saves/tables with their own DAO or duplicates its rules.
 * **Cross-module scenarios** (buy a part → money, inventory, an event for the tutorial):

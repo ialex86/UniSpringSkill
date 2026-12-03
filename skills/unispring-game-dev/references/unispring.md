@@ -1,13 +1,13 @@
-# UniSpring: DI, saves, transactions, events, ticks, settings
+# UniSpring: DI, saves, transactions, events, ticks, background, settings
 
 The package `com.ialex86.unispring` (`Packages/manifest.json`, pinned to a git tag).
 Check the API against the installed version: `Library/PackageCache/com.ialex86.unispring@*/`
 — `Documentation~/` (`dependency-injection.md`, `data.md`, `transactions.md`,
-`lifecycle-events-ticks.md`, `catalogs-and-settings.md`, `logging.md`, `testing.md`,
+`lifecycle-events-ticks.md`, `background.md`, `catalogs-and-settings.md`, `logging.md`, `testing.md`,
 `il2cpp.md`, `spring-cheatsheet.md`, `troubleshooting.md`) and `Runtime/`.
 
 Every task uses a ready UniSpring contract when one fits. Don't invent a save manager,
-an event bus, a table loader, a host with `Update()` or a DI helper. Don't copy
+an event bus, a table loader, a host with `Update()`, a thread or a task of your own, or a DI helper. Don't copy
 framework code into `<Src>` or edit it in `Library/PackageCache`: framework changes are
 made in the UniSpring repository and arrive as a new package version.
 
@@ -120,6 +120,11 @@ Where each piece lives — `layers.md` §4–6.
   `[DefaultExecutionOrder]` keeps a host.
 * A MonoBehaviour host is justified only when it owns scene objects (a transform,
   `OnGUI`, inspector fields).
+* A tick orchestrates the frame; it does not walk a collection working something out for
+  every element. That is a background computation (`[Background]`, `references/background.md`):
+  the scheduler steps first in the Update phase, sends the rounds to UniSpring's pool and
+  applies them on a later frame. One-off work off the main thread is `[Async]` on a bean
+  method returning `Pending<T>`.
 
 ## 6. Tables and settings
 
@@ -132,7 +137,7 @@ Where each piece lives — `layers.md` §4–6.
 
 ## 7. IL2CPP and stripping
 
-* After changing a `[Repository]`, `[Catalog]`, `[Transactional]` or interceptors —
+* After changing a `[Repository]`, `[Catalog]`, `[Transactional]`, `[Async]` or interceptors —
   **Tools > UniSpring > Generate IL2CPP Proxies** and commit `UniSpring.Generated.cs`.
   EditMode tests don't prove the player works.
 * Module Runtime assemblies go into `<Src>/link.xml` (`preserve="all"`).
@@ -147,6 +152,7 @@ Where each piece lives — `layers.md` §4–6.
 | Data | `DocumentData.InMemory(serializer).With(...)` | mapping, queries, validation, rollback |
 | Container | explicit assemblies/types, `using var context` | discovery, primary, scopes, proxies |
 | Files | a unique temporary root, the real store | flush, reopen, recovery |
+| Background | `BackgroundTestHarness`: `Pump`, `Delay`, `Hold` | a round applied, a stale result dropped, the fallback while the pool is late |
 | PlayMode | a real scene/PlayerLoop | Awake, scene scopes, ticks, shutdown |
 | Player | the target platform | AOT, resources, threads, linker |
 

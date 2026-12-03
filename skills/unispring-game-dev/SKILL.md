@@ -1,6 +1,6 @@
 ---
 name: unispring-game-dev
-description: Build Unity games on the UniSpring framework (com.ialex86.unispring) - isolated Api/Internal subsystems with clear layers (Api, Domain, Ports, Repository, Integration, Service, Dto, Config, Mapping, Presentation), constructor DI, repositories with mappers and validators for saves, transactions, events, ticks, typed settings, keyed strategies instead of switch/else, GameLog-only diagnostics, player text from language tables, and a multi-agent workflow (Unity lease, contracts-first parallel work, baseline hooks, independent review). Apply to every change under the game's Assets/Src, to designing a subsystem, and to starting a new UniSpring title.
+description: Build Unity games on the UniSpring framework (com.ialex86.unispring) - isolated Api/Internal subsystems with clear layers (Api, Domain, Ports, Repository, Integration, Service, Dto, Config, Mapping, Presentation), constructor DI, repositories with mappers and validators for saves, transactions, events, ticks, background computations off the main thread, typed settings, keyed strategies instead of switch/else, GameLog-only diagnostics, player text from language tables, and a multi-agent workflow (Unity lease, contracts-first parallel work, baseline hooks, independent review). Apply to every change under the game's Assets/Src, to designing a subsystem, and to starting a new UniSpring title.
 ---
 
 # UniSpring game development
@@ -42,22 +42,30 @@ the C# root (`scriptsRoot`), `<Prefix>` the assembly prefix.
    documents at once — `[Transactional]`; cross-module notifications —
    `IEventPublisher` + an event in `*.Api`; per-frame logic — `ITickable`/`ILifecycle`;
    shipped tables — `[ConfigurationProperties]`/`[Catalog]`. → `references/unispring.md` §2–7
-6. **No `switch` / `case` / `else` / `else if` in new code.** Choose behaviour with
+6. **Computation runs in the background, not on the main thread.** Logic that runs
+   regularly and costs time or grows with the number of objects is a `[Background]`
+   computation (`IBackground` / `IBackgroundEach` / `IBackgroundJob`: Gather on the main
+   thread → Compute on UniSpring's pool → Apply on a later frame); one-off work is
+   `[Async]`. A round may take several frames: the object goes on with the last result.
+   No `Task.Run`, `Parallel.*`, `new Thread`, `ThreadPool`; no tick or `Update` that walks
+   a collection working something out per element; don't put it off "until we measure".
+   → `references/background.md`
+7. **No `switch` / `case` / `else` / `else if` in new code.** Choose behaviour with
    `[Strategy]` + `IKeyedStrategy<TKey>` + `StrategyRegistry<TKey,T>`; `if` only as a
    guard clause with an early `return`/`throw`. → `references/code-style.md` §1
-7. **Diagnostics only through `UniSpring.Logging.GameLog`.** No `Debug.Log*`,
+8. **Diagnostics only through `UniSpring.Logging.GameLog`.** No `Debug.Log*`,
    `Console.Write*`, `print`; never pass `caller`; pass the exception itself, not
    `.Message`. → `references/logging.md`
-8. **Player-facing text only from language tables** (`<lang>.json`; keys in code,
+9. **Player-facing text only from language tables** (`<lang>.json`; keys in code,
    identical keys and placeholders in every language, no unused keys).
    → `references/localization.md`
-9. **Read the actual API first** (UniSpring in
+10. **Read the actual API first** (UniSpring in
    `Library/PackageCache/com.ialex86.unispring@*/Documentation~` and `Runtime/`,
    neighbours' asmdefs and interfaces) — never guess signatures.
-10. **Don't fix unrelated legacy violations**, and **don't commit or push** unless asked.
-11. **One Unity Editor is shared by all agents**: change the project through Unity MCP
+11. **Don't fix unrelated legacy violations**, and **don't commit or push** unless asked.
+12. **One Unity Editor is shared by all agents**: change the project through Unity MCP
     only while holding the lease (`EditorLease`). → `references/agent-workflow.md` §1
-12. **When documentation and code disagree, trust the code** and report the mismatch.
+13. **When documentation and code disagree, trust the code** and report the mismatch.
 
 ## Working on a task
 
@@ -73,7 +81,8 @@ the C# root (`scriptsRoot`), `<Prefix>` the assembly prefix.
 
 **While editing**
 1. Right layer, constructor DI, strategies instead of branching, `GameLog`,
-   localization keys, a `.meta` for every new asset (via `refresh_unity`).
+   localization keys, a `.meta` for every new asset (via `refresh_unity`). Regular or
+   costly logic as a background computation from the start.
 2. Every new `[Service]` can be built in a unit test through its constructor with fakes.
 3. Unity changes (scenes, prefabs, Play, tests) in one block under the lease.
 
@@ -96,6 +105,7 @@ the C# root (`scriptsRoot`), `<Prefix>` the assembly prefix.
 | `references/architecture.md` | asset layout, modules, boundaries, asmdefs, shared kits |
 | `references/layers.md` | each layer in detail: Api, Domain, Ports, Repository, Integration/Dao, Service/Component/Strategy, Dto, Config, Mapping, Validation, Presentation, Editor; who may reference whom; naming; how to split a game into modules |
 | `references/unispring.md` | DI, saves, transactions, events, ticks, settings, IL2CPP, testing with UniSpring |
+| `references/background.md` | computation off the main thread: when it applies, the forms, how to build and test one, what is forbidden, measuring |
 | `references/code-style.md` | strategies instead of switch/else, maintainability, Unity runtime and Editor, performance |
 | `references/logging.md` | the `GameLog` API, sources, configuration, what and how to log |
 | `references/localization.md` | the localization module, keys, tables, the check |
@@ -119,7 +129,7 @@ The individual checks, from the Unity project root:
 ```bash
 S=<skill>/scripts
 python3 $S/check-asset-layout.py --root .          # assets outside <Src>, .meta, vendor edits
-python3 $S/check-code-architecture.py --root .     # layers, Unity in pure layers, DI, direct logs, switch/else
+python3 $S/check-code-architecture.py --root .     # layers, Unity in pure layers, DI, direct logs, switch/else, own threads
 python3 $S/check-subsystem-boundaries.py --root .  # Api-only between modules, asmdefs
 python3 $S/check-localization.py --root .          # tables, parity, MISSING/UNUSED/HARDCODED
 python3 -m unittest discover -s <skill>/tests
@@ -130,10 +140,11 @@ Where installed, each agent's own hooks (Claude Code, Codex, Cursor, Copilot, Op
 and run the gate before the turn ends (`references/agent-workflow.md` §3). Never bypass
 the gate (`--no-verify`) and never grow the baseline to hide new code.
 
-A new subsystem: `python3 $S/new-module.py --root . --name <Module> [--presentation]`
+A new subsystem: `python3 $S/new-module.py --root . --name <Module> [--presentation] [--background]`
 — Api/Internal(/Presentation) folders, asmdefs with the right references, a
 `[Service]` stub, a test assembly with a first test, `Doc/<Module>/README.md`, and a
-line in `link.xml`.
+line in `link.xml`; with `--background` also a `[Background]` computation stub and its
+test on `BackgroundTestHarness`.
 
 Exit codes: `0` clean, `1` violations, `2` the check could not run. The scripts are
 heuristics, not Roslyn: they don't replace compilation, Unity tests and review of the

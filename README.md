@@ -29,6 +29,7 @@ skills/unispring-game-dev/
 │   │                              Service/Component/Strategy, Dto, Config, Mapping, Validation,
 │   │                              Presentation, Editor; who sees whom; naming; modularity
 │   ├── unispring.md               DI, repositories/mappers/validators, transactions, events, ticks, settings, IL2CPP, tests
+│   ├── background.md              computation off the main thread: [Background], [Async], the pool, tests, measuring
 │   ├── code-style.md              strategies instead of switch/else, maintainability, Unity, performance
 │   ├── logging.md                 GameLog: API, sources, configuration, what to log
 │   ├── localization.md            keys and language tables, the check
@@ -38,10 +39,10 @@ skills/unispring-game-dev/
 ├── scripts/
 │   ├── gate.py                    the gate: the four checks, only new violations fail
 │   ├── check-asset-layout.py      assets outside Assets/Src, .meta, vendor edits
-│   ├── check-code-architecture.py layers, Unity in pure layers, DI, direct logs, switch/else
+│   ├── check-code-architecture.py layers, Unity in pure layers, DI, direct logs, switch/else, own threads
 │   ├── check-subsystem-boundaries.py  Api-only between modules, asmdefs
 │   ├── check-localization.py      tables, parity, MISSING/UNUSED/HARDCODED
-│   ├── new-module.py              scaffold a subsystem
+│   ├── new-module.py              scaffold a subsystem (--background: with a computation)
 │   ├── project_config.py          reads unispring-skill.json
 │   └── hooks/agent_hook.py        one hook adapter for Claude Code, Codex, Cursor, Copilot
 ├── templates/                     AGENTS.md, CLAUDE.md, reviewer, hook configs per agent,
@@ -113,6 +114,7 @@ as a fallback); every key is optional.
 | `compositionRoot` | `Bootstrap` | the composition root's folder |
 | `sharedKits` | `[]` | shared presentation kits (`Workshop` in NoLegal) |
 | `legacyProjectPrefixes` / `legacyProjectFiles` | Unity template files | known legacy outside `srcRoot` |
+| `background.allow` | `[]` | regexes of file paths that may start threads themselves (everything else: UniSpring's pool) |
 | `localization.enabled` | `true` | turn the check off for a game without localization |
 | `localization.tables` / `languages` | `…/Resources/Localization`, `["en"]` | tables; the first language is the reference |
 | `localization.extraUiSinks` / `extraDiagnostics` | `[]` | regexes of your own UI methods and diagnostic calls |

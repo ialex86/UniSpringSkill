@@ -47,6 +47,24 @@ class ScaffoldTests(unittest.TestCase):
         for path in [self.root / "CLAUDE.md", *src.rglob("*.cs"), *src.rglob("*.asmdef")]:
             self.assertNotIn("{{", path.read_text(), path)
 
+    def test_a_module_with_a_background_computation_is_clean(self):
+        self.install("--with-bootstrap")
+        scripts = self.root / ".claude/skills/unispring-game-dev/scripts"
+        proc = run(scripts / "new-module.py", "--root", self.root, "--name", "Traffic", "--background")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        src = self.root / "Assets/Src"
+        for entry in [src, *src.rglob("*")]:
+            entry.with_name(entry.name + ".meta").write_text("fileFormatVersion: 2")
+        for check in CHECKS:
+            result = run(scripts / check, "--root", self.root)
+            self.assertEqual(result.returncode, 0, check + "\n" + result.stdout + result.stderr)
+        computation = (src / "Scripts/Traffic/Internal/Service/TrafficComputation.cs").read_text()
+        self.assertIn("[Background(Every = 0.25f)]", computation)
+        self.assertIn("IBackground<TrafficInput, TrafficOutput>", computation)
+        tests = (src / "Tests/Traffic/EditMode/TG.Traffic.Tests.asmdef").read_text()
+        self.assertIn("UniSpring.Background.Testing", tests)
+        self.assertIn("UniSpring.Background", (src / "Scripts/Traffic/Internal/TG.Traffic.Runtime.asmdef").read_text())
+
     def test_reinstall_keeps_files_and_does_not_duplicate_hooks(self):
         self.install()
         (self.root / "CLAUDE.md").write_text("mine")

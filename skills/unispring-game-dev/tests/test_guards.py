@@ -158,6 +158,37 @@ public sealed class Foo {
 }''')
         self.assertEqual(arch.verify_sources(self.root), [])
 
+    def test_threads_outside_the_background_pool_are_rejected(self):
+        self.write('Assets/Src/Scripts/Traffic/Internal/Service/MindsService.cs', '''namespace Game.Traffic.Service;
+[Service] class MindsService {
+    void A() { Task.Run(Work); Parallel.For(0, 4, Share); }
+    void B() { var t = new Thread(Work); ThreadPool.QueueUserWorkItem(_ => Work()); }
+    void C() { Task.Factory.StartNew(Work); new System.Threading.Thread(Work).Start(); }
+}''')
+        threads = [x for x in arch.verify_sources(self.root) if 'THREAD:' in x]
+        self.assertEqual(len(threads), 6, threads)
+        self.assertTrue(any("'Task.Run'" in x for x in threads), threads)
+
+    def test_background_computations_and_comments_are_not_threads(self):
+        self.write('Assets/Src/Scripts/Traffic/Internal/Service/MindsService.cs', '''namespace Game.Traffic.Service;
+// Task.Run and Parallel.For are what this replaces.
+[Background(Chunk = 6)]
+[Service] class MindsService {
+    string Note() { return "new Thread(x)"; }
+    void Compute() { m_Parallel.For(10, 2, m_Body); await Task.Delay(1); var thread = Thread.CurrentThread; }
+}''')
+        self.assertEqual([x for x in arch.verify_sources(self.root) if 'THREAD:' in x], [])
+
+    def test_listed_files_may_start_threads(self):
+        self.write('.claude/unispring-skill.json', '{"background": {"allow": ["/Net/Internal/Integration/"]}}')
+        self.write('Assets/Src/Scripts/Net/Internal/Integration/Socket.cs',
+                   'namespace Game.Net.Integration; [Component] class Socket { void Go() { new Thread(Read).Start(); } }')
+        self.write('Assets/Src/Scripts/Shop/Internal/Service/ShopService.cs',
+                   'namespace Game.Shop.Service; [Service] class ShopService { void Go() { Task.Run(Sort); } }')
+        threads = [x for x in arch.verify_sources(self.root) if 'THREAD:' in x]
+        self.assertEqual(len(threads), 1, threads)
+        self.assertIn('ShopService.cs', threads[0])
+
     def test_direct_mono_behaviour_is_rejected(self):
         self.write('Assets/Src/Scripts/Controller/C.cs',
                    'namespace Game.Controller; class C : MonoBehaviour {}')

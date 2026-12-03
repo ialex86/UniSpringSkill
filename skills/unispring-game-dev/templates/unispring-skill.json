@@ -9,6 +9,9 @@
   "sharedKits": [],
   "legacyProjectPrefixes": ["Assets/Scenes/"],
   "legacyProjectFiles": ["Assets/InputSystem_Actions.inputactions", "Assets/Readme.asset"],
+  "background": {
+    "allow": []
+  },
   "localization": {
     "enabled": true,
     "tables": "Assets/Src/Resources/Localization",

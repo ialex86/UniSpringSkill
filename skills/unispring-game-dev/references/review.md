@@ -46,7 +46,14 @@ you only read and report. Shell commands are read-only (`git diff`, `git show`,
 - **DI:** constructor injection; `AutowiredMonoBehaviour` without its own `Awake`; no `new`
   for services, `Find*`, singletons, Service Locator; lifetimes; `[Primary]` with several
   implementations; IL2CPP proxies regenerated after `[Repository]`/`[Catalog]`/
-  `[Transactional]` changes.
+  `[Transactional]`/`[Async]` changes.
+- **Background:** no tick/`Update`/`LateUpdate`/`FixedUpdate` walking a collection and
+  working something out per element; no `Task.Run`/`Parallel.*`/`new Thread`/`ThreadPool`;
+  `Compute` touches only its buffers (no Unity API, live objects, statics, shared scratch);
+  `Apply` drops stale results; nothing waits for background work in a frame; `[Async]` not
+  called every frame; native memory freed in `OnReleased`, not `OnDestroy`; the object has
+  a safe state while a round is late; the module's
+  README has numbers measured on real data.
 - **Branching:** no new `switch`/`else`/`else if`; behaviour chosen through `[Strategy]` +
   `StrategyRegistry`; `if` only as guard clauses.
 - **Logging:** only `GameLog`; exceptions not swallowed and passed whole; no per-frame

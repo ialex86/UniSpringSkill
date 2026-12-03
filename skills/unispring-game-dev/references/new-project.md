@@ -88,7 +88,8 @@ iteration, so unexplained AOT behaviour doesn't pile up.
 
 * a shared presentation kit for recurring UI (`sharedKits`), as soon as a second module
   needs it;
-* background computation through one module ("gather → compute → apply");
+* background computation from the first heavy system on (`references/background.md`), with
+  the pool's thread count on the game's settings screen (`IBackgroundSettings`);
 * a performance capture in builds behind a command-line flag, and profiler markers;
 * shader warm-up at start, with the collection recorded by a benchmark;
 * a test timing helper and the `Slow` category;

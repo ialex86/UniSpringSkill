@@ -21,14 +21,21 @@ and when designing a subsystem. Project settings for the checks: `unispring-skil
    for services, singletons, `Find*` or Service Locator. Saves — `[Repository]` + mapper +
    validator, transactions — `[Transactional]`, notifications — `IEventPublisher`,
    per-frame logic — `ITickable`/`ILifecycle`, tables — `[ConfigurationProperties]`.
-4. **No `switch` / `else` / `else if` in new code.** Choose behaviour with
+4. **Computation runs in the background, not on the main thread.** Logic that runs
+   regularly and costs time or grows with the number of objects is a `[Background]`
+   computation (Gather on the main thread → Compute on UniSpring's pool → Apply on a later
+   frame; the object goes on with the last result meanwhile); one-off work is `[Async]`.
+   No `Task.Run`, `Parallel.*`, `new Thread`, `ThreadPool`; no tick or `Update` walking a
+   collection and working something out per element; don't put it off "until we measure".
+   Rules: `{{SKILL_DIR}}/references/background.md`.
+5. **No `switch` / `else` / `else if` in new code.** Choose behaviour with
    `[Strategy]` + `IKeyedStrategy<TKey>` + `StrategyRegistry`. `if` only as a guard clause.
-5. **Logging only through `UniSpring.Logging.GameLog`.** No `Debug.Log*`, `Console.Write*`,
+6. **Logging only through `UniSpring.Logging.GameLog`.** No `Debug.Log*`, `Console.Write*`,
    `print`. Never pass the `caller` argument.
-6. **Player-facing text only from language tables** (`Assets/Src/Resources/Localization/<lang>.json`;
+7. **Player-facing text only from language tables** (`Assets/Src/Resources/Localization/<lang>.json`;
    keys in code, every key in every table, no unused keys).
-7. **Read the actual API first** (UniSpring in `Library/PackageCache`, neighbours' asmdefs).
-8. **Don't fix unrelated legacy violations** and **don't commit or push** unless asked.
+8. **Read the actual API first** (UniSpring in `Library/PackageCache`, neighbours' asmdefs).
+9. **Don't fix unrelated legacy violations** and **don't commit or push** unless asked.
 
 ## Source of truth
 

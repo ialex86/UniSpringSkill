@@ -41,6 +41,12 @@ DEFAULTS: dict = {
     # Project files from the Unity template that still live outside srcRoot.
     "legacyProjectPrefixes": ["Assets/Scenes/"],
     "legacyProjectFiles": ["Assets/InputSystem_Actions.inputactions", "Assets/Readme.asset"],
+    "background": {
+        # Regexes of file paths (relative to the project) that may start threads themselves
+        # (Task.Run, Parallel.For, new Thread, ThreadPool): everything else goes through
+        # UniSpring's background pool.
+        "allow": [],
+    },
     "localization": {
         "enabled": True,
         # Language tables <lang>.json; the first language is the reference and fallback.
