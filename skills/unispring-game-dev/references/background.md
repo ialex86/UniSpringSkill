@@ -90,6 +90,9 @@ disposing the result.
   computation alive: by default a failed round is dropped, reported through `GameLog` (at
   most once in the report period) and the next round runs. `OnFailure = Stop` with
   `IBackgroundStopped` is for a computation that must hand over to a fallback.
+* **A removed computation is released later, not at once.** Removing never waits on the
+  main thread; `OnReleased` comes when its last round has ended. A `Pending<T>` whose work
+  never ran because the game was quitting is `IsCancelled` — not an error.
 * **`[Async]` is for one-off work** — a structure built ahead, a file parsed, a warm-up.
   It allocates and goes through a proxy: never call it every frame. Calls are advised only
   through the bean's interface; after adding one, regenerate the IL2CPP proxies.
@@ -112,8 +115,9 @@ disposing the result.
 ## 5. Settings
 
 One `BackgroundSettings` object (`Resources/UniSpring/Background.json`, optional) sets the
-threads of the pool, their priority, inline mode, Unity's job workers, the apply budget of
-a frame and per-computation overrides (`every`, `priority`, `enabled`). The game's
+threads of the pool, their priority, inline mode, Unity's job workers, the frame budget
+(`frameBudgetMs`: gathers, applies and `[Async]` callbacks; `High` computations are outside
+it, so keep `High` rare) and per-computation overrides (`every`, `priority`, `enabled`). The game's
 settings screen changes it through `IBackgroundSettings`. Don't hard-code a thread count
 in a module, and don't read the core count yourself.
 
